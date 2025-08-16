@@ -1,6 +1,5 @@
 const http = require("node:http");
 const fs = require("node:fs");
-const { json } = require("node:stream/consumers");
 
 const studentsJson = fs.readFileSync("./students.json");
 const students = JSON.parse(studentsJson);
@@ -11,17 +10,22 @@ const courses = JSON.parse(coursesJson);
 const departmentsJson = fs.readFileSync("./departments.json");
 const departments = JSON.parse(departmentsJson);
 
-console.log(students, courses, departments);
+// console.log(students, courses, departments);
+
 
 const server = http.createServer((req, res) => {
-  const { url, method } = req;
-  // start student API
+    // enhancement code with to more readable
+    const { url, method } = req;
+    function responseData(statusCode, data) {
+        res.statusCode = statusCode;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(data));
+        } 
+        // start student API
 
   // 1- get all students >>>>>>>>>> GIT
   if (url === "/students" && method === "GET") {
-    res.statusCode = 200;
-    res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(students));
+    responseData(200, students);
   }
 
   // 2- add student>>>>>>>>>> GIT
@@ -37,21 +41,16 @@ const server = http.createServer((req, res) => {
         students.find(
           (std) => std.email === student.email || std.id === student.id
         )
-          ? res.end(
-              JSON.stringify({
-                message: "id and email must be unique",
-              })
-            )
-          : (res.statusCode = 201);
-        res.setHeader("content-type", "application/json");
+          ?
+          responseData(409, {
+            message: "email or id is exist",
+          })
+          :
+          
         students.push(student);
         student.id = students.length;
         fs.writeFileSync("./students.json", JSON.stringify(students));
-        res.end(
-          JSON.stringify({
-            students,
-          })
-        );
+        responseData(201, students);
       } catch (err) {
         res.statusCode = 404;
         res.end(
@@ -92,28 +91,18 @@ const server = http.createServer((req, res) => {
     const studentInDep = stdMapping.filter(
       (std) => std.department.id == departmentId
     );
-    res.statusCode = 200;
-    res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(studentInDep));
+
+    responseData(200, studentInDep);
   }
   // 4- delete student  >>>>>>> DELETE
   else if (url.startsWith("/students/") && method === "DELETE") {
     const stdId = url.split("/")[2];
     const stdIndex = students.findIndex((std) => std.id === +stdId);
-    if (stdIndex === -1) {
-      res.statusCode = 404;
-      res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          message: "studentId is not found",
-        })
-      );
-    } else {
-      res.statusCode = 200;
-      res.setHeader("content-type", "application/json");
-      students.splice(stdIndex, 1);
-      fs.writeFileSync("./students.json", JSON.stringify(students));
-      res.end(JSON.stringify(students));
+    if (stdIndex === -1)  responseData(404, {message: "studentId is not found",});
+         else {
+             students.splice(stdIndex, 1);
+             fs.writeFileSync("./students.json", JSON.stringify(students));
+             responseData(200, students);
     }
   }
   // 5- update student >>>>>>>> PUT
@@ -121,15 +110,8 @@ const server = http.createServer((req, res) => {
     const stdId = url.split("/")[2];
     const stdIndex = students.findIndex((std) => std.id === +stdId);
 
-    if (stdIndex === -1) {
-      res.statusCode = 404;
-      res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          message: "studentId is not found",
-        })
-      );
-    } else {
+         if (stdIndex === -1)  responseData(404, {message: "studentId is not found",});    
+    else {
       data = "";
       req.on("data", (chunk) => {
         data += chunk.toString();
@@ -143,17 +125,10 @@ const server = http.createServer((req, res) => {
           if (students[stdIndex].departmentID)
             students[stdIndex].departmentID = newStd.departmentID;
 
-          res.statusCode = 200;
-          res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify(students));
+          fs.writeFileSync("./students.json", JSON.stringify(students));
+          responseData(200, students);
         } catch (err) {
-          res.statusCode = 404;
-          res.setHeader("content-type", "application/json");
-          res.end(
-            JSON.stringify({
-              message: "exist Error",
-            })
-          );
+            responseData(404, {message: "exist Error",});
         }
       });
     }
@@ -163,18 +138,14 @@ const server = http.createServer((req, res) => {
     const stdId = url.split("/")[2];
     const requiredStd = students.filter((std) => std.id === +stdId);
 
-    res.statusCode = 200;
-    res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(requiredStd));
+    responseData(200, requiredStd);
   }
   // finish student API **********************************
 
   // start course API
   // 1- get all courses >>>> GET
   else if (url === "/courses" && method === "GET") {
-    res.statusCode = 200;
-    res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(courses));
+    responseData(200, courses);
   }
   // 2- add courses >>>>>>>>>>> POST
   else if (url === "/courses" && method === "POST") {
@@ -187,17 +158,9 @@ const server = http.createServer((req, res) => {
         courses.push(newCourse);
         newCourse.id = courses.length;
         fs.writeFileSync("./courses.json", JSON.stringify(courses));
-        res.statusCode = 201;
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify(courses));
+        responseData(201, courses);
       } catch (err) {
-        res.statusCode = 404;
-        res.setHeader("content-type", "application/json");
-        res.end(
-          JSON.stringify({
-            message: "Exist Error",
-          })
-        );
+            responseData(404, {message: "exist Error",});
       }
     });
   }
@@ -205,15 +168,8 @@ const server = http.createServer((req, res) => {
   else if (url.startsWith("/courses/") && method === "PUT") {
     const courseID = url.split("/")[2];
     const courseIndex = courses.findIndex((course) => course.id == courseID);
-    if (courseIndex === -1) {
-      res.statusCode = 404;
-      res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          messsage: "course id not found",
-        })
-      );
-    } else {
+    if (courseIndex === -1) responseData(404, {message: "courseId is not found",});
+     else {
       data = "";
       req.on("data", (chunk) => {
         data += chunk.toString();
@@ -226,17 +182,9 @@ const server = http.createServer((req, res) => {
           if (courses[courseIndex].departmentID)
             courses[courseIndex].departmentID = cours.departmentID;
           fs.writeFileSync("./courses.json", JSON.stringify(courses));
-          res.statusCode = 200;
-          res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify(courses));
+          responseData(200, courses);
         } catch (err) {
-          res.statusCode = 404;
-          res.setHeader("content-type", "application/json");
-          res.end(
-            JSON.stringify({
-              message: "Exist Error",
-            })
-          );
+         responseData(404, {message: "exist Error",});
         }
       });
     }
@@ -245,9 +193,7 @@ const server = http.createServer((req, res) => {
     else if(url.startsWith("/courses/") && method === "GET"){
         const courseId = url.split("/")[2];
         const requiredCourse = courses.filter(course => course.id == courseId);
-        res.statusCode = 200;
-        res.setHeader("content-type","application/json");
-        res.end(JSON.stringify(requiredCourse))
+        responseData(200, requiredCourse);
     }
     // 5- delete course 
     else if(url.startsWith("/courses/") && method === "DELETE"){
@@ -255,17 +201,14 @@ const server = http.createServer((req, res) => {
         const courseIndex = courses.findIndex(course => course.id == courseId);
         courses.splice(courseIndex , 1);
         fs.writeFileSync("./courses.json" , JSON.stringify(courses));
-        res.statusCode = 200;
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify(courses));
+        responseData(200, courses);
+
     }
     // finish course API **********************************
     //start department API
     // 1- get all departments >>>>>>>>> GET
     else if(url === "/departments" && method === "GET"){
-        res.statusCode = 200;
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify(departments));
+            responseData(200, departments);
     }
     // 2- add department >>>>>>>>>>> POST
     else if(url === "/departments" && method === "POST"){
@@ -280,17 +223,11 @@ const server = http.createServer((req, res) => {
                 departments.push(newDepartment);
                 newDepartment.id = departments.length;
                 fs.writeFileSync("./departments.json",JSON.stringify(departments))
-                res.statusCode = 201;
-                res.setHeader("content-type", "application/json");
-                res.end(JSON.stringify(departments));
+                responseData(201, departments);
 
             }
             catch(err){
-               res.statusCode = 404;
-                res.setHeader("content-type", "application/json");
-                res.end(JSON.stringify({
-                    message: "Exist Error",
-                }));
+               responseData(404, {message: "exist Error",});
             }
 
         })
@@ -299,9 +236,7 @@ const server = http.createServer((req, res) => {
     else if(url.startsWith("/departments/") && method === "GET"){
         const departmentId = url.split("/")[2];
         const requiredDepartment = departments.filter(dep => dep.id == departmentId);
-        res.statusCode = 200;
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify(requiredDepartment));
+        responseData(200, requiredDepartment);
     }
     // 4- update department 
     else if(url.startsWith("/departments/") && method === "PUT"){
@@ -314,16 +249,11 @@ const server = http.createServer((req, res) => {
             try{
                 const updateDep = JSON.parse(data);
                 if(departments[depIndex].name) departments[depIndex].name = updateDep.name;
-                res.statusCode = 200;
-                res.setHeader("content-type", "application/json");
                 fs.writeFileSync("./departments.json",JSON.stringify(departments));
-                res.end(JSON.stringify(departments));
+                responseData(200, departments);
+
             } catch(err){
-                res.statusCode = 404;
-                res.setHeader("content-type", "application/json");
-                res.end(JSON.stringify({
-                    message:"Exist Error"
-                }))
+                responseData(404, {message: "exist Error",});
             }
         })
 
@@ -333,23 +263,12 @@ const server = http.createServer((req, res) => {
         const depId = +url.split("/")[2];
         const filterDep = departments.filter(dep => dep.id !== depId ); // كدا انا برجع الداتا كلها اللي من غير القسم اللي الاي دي بتاعه كذا 
         fs.writeFileSync("./departments.json",JSON.stringify(filterDep));
-        res.statusCode = 200;
-        res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify(filterDep));
-
+        responseData(200, filterDep);
     }
-
-    
     // finish department API **********************************
     // if url not found
   else {
-    res.statusCode = 404;
-    res.setHeader("content-type", "application/json");
-    res.end(
-      JSON.stringify({
-        message: "not found this url",
-      })
-    );
+    responseData(404, { message: "url not found" });
   }
 });
 
